@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="记账本" />
+  <meta name="theme-color" content="#F2F2F7" />
+  <title>离线记账本</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <style>
+    :root {
+      --bg: #F2F2F7;
+      --card: #FFFFFF;
+      --text: #1C1C1E;
+      --subtext: #8E8E93;
+      --sep: #E5E5EA;
+      --blue: #007AFF;
+      --green: #34C759;
+      --red: #FF3B30;
+      --radius: 14px;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    input, select, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .app-container {
+      max-width: 560px;
+      margin: 0 auto;
+      padding-top: var(--safe-top);
+      padding-bottom: calc(24px + var(--safe-bottom));
+      min-height: 100vh;
+    }
+
+    /* Navigation Bar */
+    .navbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+      padding: 0 14px;
+      background: rgba(242, 242, 247, 0.88);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border-bottom: 0.5px solid rgba(0, 0, 0, 0.08);
+    }
+
+    .navbar-title {
+      font-size: 17px;
+      font-weight: 600;
+      text-align: center;
+      flex: 1;
+    }
+
+    .nav-btn {
+      background: none;
+      border: none;
+      color: var(--blue);
+      font-size: 15px;
+      font-weight: 500;
+      padding: 6px 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .nav-btn:active {
+      opacity: 0.5;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    /* Views */
+    .view {
+      display: none;
+      padding: 12px 12px 24px;
+    }
+
+    .view.active {
+      display: block;
+    }
+
+    /* Month Switcher */
+    .month-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      padding: 0 4px;
+    }
+
+    .month-title {
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .month-nav-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: none;
+      background: var(--card);
+      color: var(--blue);
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+      cursor: pointer;
+    }
+
+    .month-nav-btn:active {
+      transform: scale(0.94);
+    }
+
+    .today-pill {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: none;
+      background: rgba(0, 122, 255, 0.12);
+      color: var(--blue);
+      font-weight: 600;
+      margin-left: 8px;
+      cursor: pointer;
+    }
+
+    /* Summary Card */
+    .summary-card {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 12px 10px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+      text-align: center;
+    }
+
+    .summary-item .label {
+      font-size: 11px;
+      color: var(--subtext);
+      margin-bottom: 4px;
+    }
+
+    .summary-item .value {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .text-income { color: var(--green); }
+    .text-expense { color: var(--red); }
+
+    /* Calendar Grid */
+    .weekday-row {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 4px;
+      margin-bottom: 6px;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--subtext);
+    }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 5px;
+    }
+
+    .day-cell {
+      background: var(--card);
+      border-radius: 11px;
+      min-height: 76px;
+      padding: 6px 3px 5px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      border: 1px solid rgba(0, 0, 0, 0.04);
+      cursor: pointer;
+      transition: transform 0.1s ease;
+    }
+
+    .day-cell:active {
+      transform: scale(0.95);
+      background: #E9E9EE;
+    }
+
+    .day-cell.empty {
+      background: transparent;
+      border: none;
+      cursor: default;
+    }
+
+    .day-cell.empty:active {
+      transform: none;
+      background: transparent;
+    }
+
+    .day-cell.today {
+      border: 1.5px solid var(--blue);
+    }
+
+    .day-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 4px;
+    }
+
+    .day-cell.today .day-num {
+      background: var(--blue);
+      color: #FFFFFF;
+    }
+
+    .day-money {
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1.3;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Detail View Cards */
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      padding: 14px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+    }
+
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--subtext);
+      margin: 0 0 12px 2px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Horizontal Bar Chart */
+    .chart-empty {
+      text-align: center;
+      color: var(--subtext);
+      font-size: 14px;
+      padding: 18px 0;
+    }
+
+    .chart-row {
+      display: grid;
+      grid-template-columns: 46px 1fr 70px;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .chart-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .chart-label {
+      font-size: 13px;
+      font-weight: 500;
+      text-align: right;
+      color: var(--text);
+    }
+
+    .chart-track {
+      height: 18px;
+      background: #F2F2F7;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    .chart-bar {
+      height: 100%;
+      border-radius: 6px;
+      min-width: 4px;
+      transition: width 0.25s ease;
+    }
+
+    .chart-bar.income { background: var(--green); }
+    .chart-bar.expense { background: var(--red); }
+
+    .chart-amount {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--subtext);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Segmented Control */
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: #E5E5EA;
+      padding: 3px;
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 8px 0;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .seg-btn.active {
+      background: var(--card);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+    }
+
+    /* Form Rows */
+    .form-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 0.5px solid var(--sep);
+    }
+
+    .form-row:last-of-type {
+      border-bottom: none;
+    }
+
+    .form-row label {
+      font-size: 15px;
+      color: var(--text);
+      flex-shrink: 0;
+      margin-right: 12px;
+    }
+
+    .form-row input,
+    .form-row select {
+      flex: 1;
+      border: none;
+      outline: none;
+      background: transparent;
+      font-size: 15px;
+      text-align: right;
+      color: var(--text);
+      font-family: inherit;
+    }
+
+    .form-row select {
+      direction: rtl;
+      color: var(--blue);
+      font-weight: 500;
+    }
+
+    .primary-btn {
+      width: 100%;
+      margin-top: 12px;
+      padding: 12px;
+      border: none;
+      border-radius: 12px;
+      background: var(--blue);
+      color: #FFFFFF;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .primary-btn:active {
+      opacity: 0.8;
+    }
+
+    /* Transaction List */
+    .tx-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 11px 0;
+      border-bottom: 0.5px solid var(--sep);
+      gap: 10px;
+    }
+
+    .tx-item:last-child {
+      border-bottom: none;
+    }
+
+    .tx-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tx-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+
+    .tx-badge.income {
+      background: rgba(52, 199, 89, 0.15);
+      color: var(--green);
+    }
+
+    .tx-badge.expense {
+      background: rgba(255, 59, 48, 0.14);
+      color: var(--red);
+    }
+
+    .tx-note {
+      font-size: 15px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .tx-note.empty {
+      color: var(--subtext);
+    }
+
+    .tx-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .tx-amount {
+      font-size: 15px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .del-btn {
+      border: none;
+      background: rgba(255, 59, 48, 0.1);
+      color: var(--red);
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(28px + var(--safe-bottom));
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(28, 28, 30, 0.9);
+      color: #FFFFFF;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+      z-index: 100;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-container">
+    <!-- Top Navigation -->
+    <header class="navbar">
+      <div style="min-width: 76px;">
+        <button id="backBtn" class="nav-btn hidden" onclick="showCalendarView()">‹ 返回</button>
+      </div>
+      <div id="navTitle" class="navbar-title">离线记账本</div>
+      <div id="calendarActions" class="nav-actions" style="min-width: 76px; justify-content: flex-end;">
+        <button class="nav-btn" onclick="exportBackup()">导出</button>
+        <button class="nav-btn" onclick="triggerImport()">导入</button>
+      </div>
+    </header>
+
+    <input type="file" id="importInput" accept=".json,application/json" class="hidden" onchange="handleImportFile(event)" />
+
+    <!-- View 1: Calendar Home -->
+    <main id="calendarView" class="view active">
+      <div class="month-header">
+        <button class="month-nav-btn" onclick="changeMonth(-1)" aria-label="上个月">‹</button>
+        <div style="display: flex; align-items: center;">
+          <span id="monthLabel" class="month-title"></span>
+          <button class="today-pill" onclick="goToday()">今天</button>
+        </div>
+        <button class="month-nav-btn" onclick="changeMonth(1)" aria-label="下个月">›</button>
+      </div>
+
+      <section class="summary-card">
+        <div class="summary-item">
+          <div class="label">本月收入</div>
+          <div id="monthIncome" class="value text-income">+0.00</div>
+        </div>
+        <div class="summary-item">
+          <div class="label">本月支出</div>
+          <div id="monthExpense" class="value text-expense">-0.00</div>
+        </div>
+        <div class="summary-item">
+          <div class="label">本月结余</div>
+          <div id="monthBalance" class="value">0.00</div>
+        </div>
+      </section>
+
+      <div class="weekday-row">
+        <div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div><div>日</div>
+      </div>
+      <div id="calendarGrid" class="calendar-grid"></div>
+    </main>
+
+    <!-- View 2: Day Detail -->
+    <main id="detailView" class="view">
+      <!-- Horizontal Bar Chart -->
+      <section class="card">
+        <div class="card-title">
+          <span>当日收支横向柱状图</span>
+          <span id="daySummaryText"></span>
+        </div>
+        <div id="chartContainer"></div>
+      </section>
+
+      <!-- Add Record Form -->
+      <section class="card">
+        <div class="card-title">记一笔</div>
+        <div class="segmented">
+          <button id="segExpense" class="seg-btn active" onclick="setRecordType(false)">支出</button>
+          <button id="segIncome" class="seg-btn" onclick="setRecordType(true)">收入</button>
+        </div>
+
+        <div id="categoryRow" class="form-row">
+          <label for="categorySelect">支出类型</label>
+          <select id="categorySelect">
+            <option value="餐饮">餐饮</option>
+            <option value="购物">购物</option>
+            <option value="水电">水电</option>
+            <option value="交通">交通</option>
+            <option value="医疗">医疗</option>
+            <option value="红包">红包</option>
+            <option value="其他">其他</option>
+          </select>
+        </div>
+
+        <div class="form-row">
+          <label for="amountInput">金额</label>
+          <input id="amountInput" type="number" inputmode="decimal" step="0.01" min="0" placeholder="请输入金额" />
+        </div>
+
+        <div class="form-row">
+          <label for="noteInput">描述</label>
+          <input id="noteInput" type="text" placeholder="例如：午饭、打车" />
+        </div>
+
+        <button class="primary-btn" onclick="addTransaction()">保存记录</button>
+      </section>
+
+      <!-- Day Details List -->
+      <section class="card">
+        <div class="card-title">
+          <span id="txListTitle">当日明细</span>
+        </div>
+        <div id="txList"></div>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STORAGE_KEY = 'offline_ios_ledger_records_v1';
+    const EXPENSE_CATEGORIES = ['餐饮', '购物', '水电', '交通', '医疗', '红包', '其他'];
+
+    let records = loadRecords();
+    let viewDate = new Date();
+    let selectedDateKey = formatDateKey(new Date());
+    let isIncomeMode = false;
+
+    function loadRecords() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveRecords() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+    }
+
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
+    function formatDateKey(date) {
+      return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+    }
+
+    function compactMoney(val) {
+      if (!val) return '';
+      return Number.isInteger(val) ? String(val) : val.toFixed(1);
+    }
+
+    function escapeHTML(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._timer);
+      el._timer = setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    // Calendar Rendering (Monday first)
+    function renderCalendar() {
+      const year = viewDate.getFullYear();
+      const month = viewDate.getMonth(); // 0-indexed
+      document.getElementById('monthLabel').textContent = `${year}年${month + 1}月`;
+
+      const monthPrefix = `${year}-${pad2(month + 1)}-`;
+      let monthIncome = 0;
+      let monthExpense = 0;
+      const dailyMap = {};
+
+      for (const item of records) {
+        if (item.dateKey && item.dateKey.startsWith(monthPrefix)) {
+          if (!dailyMap[item.dateKey]) {
+            dailyMap[item.dateKey] = { income: 0, expense: 0 };
+          }
+          if (item.isIncome) {
+            monthIncome += item.amount;
+            dailyMap[item.dateKey].income += item.amount;
+          } else {
+            monthExpense += item.amount;
+            dailyMap[item.dateKey].expense += item.amount;
+          }
+        }
+      }
+
+      document.getElementById('monthIncome').textContent = `+${monthIncome.toFixed(2)}`;
+      document.getElementById('monthExpense').textContent = `-${monthExpense.toFixed(2)}`;
+      const balance = monthIncome - monthExpense;
+      const balEl = document.getElementById('monthBalance');
+      balEl.textContent = balance.toFixed(2);
+      balEl.style.color = balance < 0 ? 'var(--red)' : 'var(--text)';
+
+      const firstDay = new Date(year, month, 1);
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      // JS getDay(): Sun=0, Mon=1...Sat=6 -> Monday-first offset: Mon=0...Sun=6
+      const leadingEmpty = (firstDay.getDay() + 6) % 7;
+      const todayKey = formatDateKey(new Date());
+
+      const grid = document.getElementById('calendarGrid');
+      let html = '';
+
+      for (let i = 0; i < leadingEmpty; i++) {
+        html += '<div class="day-cell empty"></div>';
+      }
+
+      for (let d = 1; d <= daysInMonth; d++) {
+        const key = `${year}-${pad2(month + 1)}-${pad2(d)}`;
+        const sum = dailyMap[key] || { income: 0, expense: 0 };
+        const isToday = key === todayKey;
+
+        html += `
+          <div class="day-cell ${isToday ? 'today' : ''}" onclick="openDayDetail('${key}')">
+            <div class="day-num">${d}</div>
+            ${sum.income > 0 ? `<div class="day-money text-income">+${compactMoney(sum.income)}</div>` : ''}
+            ${sum.expense > 0 ? `<div class="day-money text-expense">-${compactMoney(sum.expense)}</div>` : ''}
+          </div>
+        `;
+      }
+
+      grid.innerHTML = html;
+    }
+
+    function changeMonth(delta) {
+      viewDate = new Date(viewDate.getFullYear(), viewDate.getMonth() + delta, 1);
+      renderCalendar();
+    }
+
+    function goToday() {
+      viewDate = new Date();
+      renderCalendar();
+    }
+
+    // Navigation
+    function openDayDetail(dateKey) {
+      selectedDateKey = dateKey;
+      document.getElementById('calendarView').classList.remove('active');
+      document.getElementById('detailView').classList.add('active');
+      document.getElementById('backBtn').classList.remove('hidden');
+      document.getElementById('calendarActions').classList.add('hidden');
+      document.getElementById('navTitle').textContent = dateKey;
+      renderDayDetail();
+      window.scrollTo(0, 0);
+    }
+
+    function showCalendarView() {
+      document.getElementById('detailView').classList.remove('active');
+      document.getElementById('calendarView').classList.add('active');
+      document.getElementById('backBtn').classList.add('hidden');
+      document.getElementById('calendarActions').classList.remove('hidden');
+      document.getElementById('navTitle').textContent = '离线记账本';
+      renderCalendar();
+      window.scrollTo(0, 0);
+    }
+
+    // Record Form
+    function setRecordType(income) {
+      isIncomeMode = income;
+      document.getElementById('segExpense').classList.toggle('active', !income);
+      document.getElementById('segIncome').classList.toggle('active', income);
+      document.getElementById('categoryRow').classList.toggle('hidden', income);
+      document.getElementById('noteInput').placeholder = income ? '例如：工资、报销' : '例如：午饭、打车';
+    }
+
+    function addTransaction() {
+      const amountEl = document.getElementById('amountInput');
+      const noteEl = document.getElementById('noteInput');
+      const catEl = document.getElementById('categorySelect');
+
+      const amount = parseFloat(amountEl.value);
+      if (isNaN(amount) || amount <= 0) {
+        showToast('请输入有效金额');
+        return;
+      }
+
+      const item = {
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+        dateKey: selectedDateKey,
+        isIncome: isIncomeMode,
+        category: isIncomeMode ? null : catEl.value,
+        amount: Math.round(amount * 100) / 100,
+        note: noteEl.value.trim(),
+        createdAt: new Date().toISOString()
+      };
+
+      records.push(item);
+      saveRecords();
+
+      amountEl.value = '';
+      noteEl.value = '';
+      renderDayDetail();
+      showToast('已保存');
+    }
+
+    function deleteTransaction(id) {
+      records = records.filter((item) => item.id !== id);
+      saveRecords();
+      renderDayDetail();
+      showToast('已删除');
+    }
+
+    function renderDayDetail() {
+      const dayItems = records
+        .filter((item) => item.dateKey === selectedDateKey)
+        .sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+
+      let totalIncome = 0;
+      let totalExpense = 0;
+      const expenseByCat = {};
+
+      for (const item of dayItems) {
+        if (item.isIncome) {
+          totalIncome += item.amount;
+        } else {
+          totalExpense += item.amount;
+          const cat = item.category || '其他';
+          expenseByCat[cat] = (expenseByCat[cat] || 0) + item.amount;
+        }
+      }
+
+      document.getElementById('daySummaryText').textContent =
+        `收 +${totalIncome.toFixed(2)}  支 -${totalExpense.toFixed(2)}`;
+
+      // Render Horizontal Bar Chart
+      const chartEntries = [];
+      if (totalIncome > 0) {
+        chartEntries.push({ label: '收入', amount: totalIncome, isIncome: true });
+      }
+      Object.entries(expenseByCat)
+        .sort((a, b) => b[1] - a[1])
+        .forEach(([cat, val]) => {
+          chartEntries.push({ label: cat, amount: val, isIncome: false });
+        });
+
+      const chartEl = document.getElementById('chartContainer');
+      if (chartEntries.length === 0) {
+        chartEl.innerHTML = '<div class="chart-empty">当日暂无收支数据</div>';
+      } else {
+        const maxVal = Math.max(...chartEntries.map((e) => e.amount), 1);
+        chartEl.innerHTML = chartEntries.map((entry) => {
+          const pct = Math.max(3, (entry.amount / maxVal) * 100).toFixed(1);
+          return `
+            <div class="chart-row">
+              <div class="chart-label">${escapeHTML(entry.label)}</div>
+              <div class="chart-track">
+                <div class="chart-bar ${entry.isIncome ? 'income' : 'expense'}" style="width: ${pct}%;"></div>
+              </div>
+              <div class="chart-amount">${entry.amount.toFixed(2)}</div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Render Transaction List
+      document.getElementById('txListTitle').textContent = `当日明细 (${dayItems.length})`;
+      const listEl = document.getElementById('txList');
+      if (dayItems.length === 0) {
+        listEl.innerHTML = '<div class="chart-empty">暂无明细，请在上方添加</div>';
+      } else {
+        listEl.innerHTML = dayItems.map((item) => {
+          const badgeText = item.isIncome ? '收入' : (item.category || '其他');
+          const badgeClass = item.isIncome ? 'income' : 'expense';
+          const sign = item.isIncome ? '+' : '-';
+          const noteHtml = item.note
+            ? `<span class="tx-note">${escapeHTML(item.note)}</span>`
+            : '<span class="tx-note empty">无描述</span>';
+
+          return `
+            <div class="tx-item">
+              <div class="tx-left">
+                <span class="tx-badge ${badgeClass}">${escapeHTML(badgeText)}</span>
+                ${noteHtml}
+              </div>
+              <div class="tx-right">
+                <span class="tx-amount ${item.isIncome ? 'text-income' : 'text-expense'}">${sign}${item.amount.toFixed(2)}</span>
+                <button class="del-btn" onclick="deleteTransaction('${item.id}')">删除</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // Export & Import JSON Backup
+    function exportBackup() {
+      const jsonStr = JSON.stringify(records, null, 2);
+      const blob = new Blob([jsonStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `记账本备份_${formatDateKey(new Date())}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`已导出 ${records.length} 条账单`);
+    }
+
+    function triggerImport() {
+      const input = document.getElementById('importInput');
+      input.value = '';
+      input.click();
+    }
+
+    function handleImportFile(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!Array.isArray(data)) throw new Error('格式不正确');
+          const valid = data.filter((item) =>
+            item && typeof item.dateKey === 'string' && typeof item.amount === 'number'
+          );
+          if (!confirm(`确认导入 ${valid.length} 条记录？这将覆盖当前本地账单。`)) return;
+          records = valid;
+          saveRecords();
+          renderCalendar();
+          showToast(`导入成功，共 ${valid.length} 条`);
+        } catch (err) {
+          showToast('导入失败：请检查 JSON 文件格式');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+    }
+
+    // Register Service Worker for 100% offline launch
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+
+    // Initial render
+    renderCalendar();
+  </script>
+</body>
+</html>
